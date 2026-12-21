@@ -1,0 +1,61 @@
+{
+  "name": "twoam",
+  "version": "0.8.0",
+  "description": "Post-auth abuse defense for indie SaaS. Run `npx twoam init` in your Next.js or Express app.",
+  "type": "module",
+  "bin": {
+    "twoam": "dist/cli.js"
+  },
+  "exports": {
+    "./next": {
+      "twoam-source": "./src/next.ts",
+      "types": "./dist/next.d.ts",
+      "default": "./dist/next.js"
+    },
+    "./express": {
+      "twoam-source": "./src/express.ts",
+      "types": "./dist/express.d.ts",
+      "default": "./dist/express.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "security",
+    "abuse",
+    "bot",
+    "nextjs",
+    "express",
+    "proxy",
+    "middleware",
+    "auth"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/twoam-sh/twoam-sdk.git"
+  },
+  "bugs": {
+    "url": "https://github.com/twoam-sh/twoam-sdk/issues"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "pnpm run build",
+    "test": "vitest run"
+  },
+  "homepage": "https://twoam.sh",
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "packageManager": "pnpm@10.28.0"
+}
