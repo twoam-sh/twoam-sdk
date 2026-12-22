@@ -26,6 +26,8 @@ export interface InitResult {
    * else worked, but nothing is sent until it's done. Empty when the app is fully wired up.
    */
   last: string[]
+  /** Where to put the key, when init ran without one and the app has none saved. */
+  addKey: string[]
 }
 
 /** The major version in a package.json range such as `^16.5.3`, or undefined for `latest`. */
@@ -94,13 +96,20 @@ interface PackageJson {
 /**
  * Add the Twoam monitor to the Next.js or Express app in `cwd`. Never overwrites a file the app
  * wrote; it replaces only a monitor file an earlier `init` copied in, when the app hadn't
- * changed it.
+ * changed it. An empty `key` means the person adds it later, as when a coding agent runs this.
  */
 export function init(cwd: string, key: string, install?: Install): InitResult {
   const lines: string[] = []
   const todo: string[] = []
   const last: string[] = []
-  const fail = (line: string): InitResult => ({ ok: false, lines: [...lines, line], todo, last })
+  const addKey: string[] = []
+  const fail = (line: string): InitResult => ({
+    ok: false,
+    lines: [...lines, line],
+    todo,
+    last,
+    addKey,
+  })
 
   const pkgPath = path.join(cwd, 'package.json')
   if (!fs.existsSync(pkgPath))
@@ -111,7 +120,7 @@ export function init(cwd: string, key: string, install?: Install): InitResult {
   const expressRange = nextRange ? undefined : dep(pkg, 'express')
   if (!nextRange && !expressRange)
     return fail('Twoam supports Next.js and Express for now. Other frameworks are coming.')
-  if (!KEY_PATTERN.test(key)) {
+  if (key && !KEY_PATTERN.test(key)) {
     return fail("That doesn't look like a Twoam key (tw_live_… or tw_test_…).")
   }
   const step: Step = {
@@ -122,11 +131,12 @@ export function init(cwd: string, key: string, install?: Install): InitResult {
     lines,
     todo,
     last,
+    addKey,
     framework: nextRange ? 'next' : 'express',
   }
   if (nextRange) initNext(step, nextRange)
   else if (expressRange) initExpress(step, expressRange)
-  return { ok: todo.length === 0, lines, todo, last }
+  return { ok: todo.length === 0, lines, todo, last, addKey }
 }
 
 interface Step {
@@ -138,6 +148,7 @@ interface Step {
   lines: string[]
   todo: string[]
   last: string[]
+  addKey: string[]
 }
 
 /** Adds the twoam package unless the app has a version with the monitor; true if it's there. */
@@ -158,10 +169,15 @@ function addPackage({ cwd, install, pkg, lines, todo, framework }: Step): boolea
 }
 
 /** Saves the key to the env file the app loads, and keeps that file out of git. */
-function saveKey({ cwd, key, lines }: Step, file: string, ignoredBy: string[]) {
+function saveKey({ cwd, key, lines, addKey }: Step, file: string, ignoredBy: string[]) {
   const envPath = path.join(cwd, file)
-  if (/^TWOAM_API_KEY=/m.test(read(envPath))) {
+  if (/^TWOAM_API_KEY=[^\S\n]*\S/m.test(read(envPath))) {
     lines.push(`${file} already has TWOAM_API_KEY, left as it is`)
+  } else if (!key) {
+    addKey.push(
+      `Add your key to ${file} (create one at https://twoam.sh/dashboard):`,
+      '    TWOAM_API_KEY=<your key>',
+    )
   } else {
     appendLine(envPath, `TWOAM_API_KEY=${key}`)
     lines.push(`Saved your key to ${file}`)

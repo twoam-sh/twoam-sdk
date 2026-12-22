@@ -98,6 +98,22 @@ describe('init', () => {
     expect(r.last.join('\n')).toContain('twoamMonitor(request, event)')
   })
 
+  it('sets everything else up without a key, and says where the key goes', () => {
+    app('^16.0.0', { '.env.local': 'OTHER=1\nTWOAM_API_KEY=\n' })
+    const r = init(dir, '', ok)
+    expect(r.ok).toBe(true)
+    expect(exists('twoam.js') && exists('proxy.js')).toBe(true)
+    expect(r.last).toEqual([])
+    expect(r.addKey.join('\n')).toContain('Add your key to .env.local')
+    expect(file('.env.local')).toBe('OTHER=1\nTWOAM_API_KEY=\n')
+    expect(file('.gitignore')).toContain('.env.local')
+    // Running it again with the key finishes the job.
+    const again = init(dir, KEY, ok)
+    expect(again.addKey).toEqual([])
+    expect(file('.env.local')).toContain(`TWOAM_API_KEY=${KEY}\n`)
+    expect(init(dir, '', ok).addKey).toEqual([])
+  })
+
   it('stops before writing anything for a non-Next.js app or a bad key', () => {
     app(undefined)
     expect(init(dir, KEY).ok).toBe(false)

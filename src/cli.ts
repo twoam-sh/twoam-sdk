@@ -15,6 +15,16 @@ function valueOf(flag: string): string | undefined {
   return i >= 0 ? args[i + 1] : undefined
 }
 
+/** The key the person pastes, or nothing if they press Enter or end the input. */
+async function askKey(): Promise<string> {
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout })
+  const closed = new Promise<string>((resolve) => rl.once('close', () => resolve('')))
+  const question = `  Paste your API key ${dim('(or press Enter to add it later)')}: `
+  const key = await Promise.race([rl.question(question), closed])
+  rl.close()
+  return key.trim()
+}
+
 async function run(): Promise<void> {
   if (cmd !== 'init') {
     console.log(`
@@ -23,16 +33,15 @@ ${lime('twoam')} · post-auth abuse defense
 Usage:
   npx twoam init            add the monitor to this app
   npx twoam init --key KEY  same, with your API key
+
+Without --key it uses TWOAM_API_KEY, or asks. No key yet? It says where to add it.
 `)
     return
   }
   console.log(`\n${lime('twoam')} · setting up the monitor\n`)
-  let key = valueOf('--key') ?? process.env['TWOAM_API_KEY']
-  if (!key) {
-    const rl = readline.createInterface({ input: process.stdin, output: process.stdout })
-    key = (await rl.question(`  Paste your API key ${dim('(from your Twoam report)')}: `)).trim()
-    rl.close()
-  }
+  let key = valueOf('--key') || process.env['TWOAM_API_KEY'] || ''
+  // A coding agent or a script has nobody to answer: carry on, and say where the key goes.
+  if (!key && process.stdin.isTTY) key = await askKey()
   const result = init(process.cwd(), key, (command, commandArgs) => {
     console.log(`  ${dim(`$ ${command} ${commandArgs.join(' ')}`)}`)
     const r = spawnSync(command, commandArgs, {
@@ -47,19 +56,21 @@ Usage:
   for (const line of result.lines) console.log(`  ${line}`)
   if (result.todo.length > 0) {
     console.log(`\n${red('Not finished.')} To finish setting up Twoam:\n`)
-    for (const line of [...result.todo, ...result.last]) console.log(`  ${line}`)
+    for (const line of [...result.todo, ...result.last, ...result.addKey]) console.log(`  ${line}`)
     console.log('')
   }
   if (!result.ok) {
     process.exitCode = 1
     return
   }
-  if (result.last.length > 0) {
-    console.log(`\n${lime('One step left.')} Twoam sees nothing until you do this:\n`)
-    for (const line of result.last) console.log(`  ${line}`)
+  const steps = [result.last, result.addKey].filter((s) => s.length > 0)
+  if (steps.length > 0) {
+    const count = steps.length > 1 ? 'Two steps left.' : 'One step left.'
+    console.log(`\n${lime(count)} Twoam sees nothing until you do this:`)
+    for (const step of steps) console.log(`\n${step.map((line) => `  ${line}`).join('\n')}`)
   }
   console.log(`
-${result.last.length > 0 ? 'Then:' : `${lime('Done.')} Next:`}
+${steps.length > 0 ? 'Then:' : `${lime('Done.')} Next:`}
 
   1. Add TWOAM_API_KEY to your host's environment variables (Vercel, Netlify…)
   2. Deploy
