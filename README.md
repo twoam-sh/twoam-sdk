@@ -6,7 +6,7 @@ Post-auth abuse defense for indie SaaS: spot swarms of fake accounts and approve
 npx twoam init --key tw_live_…
 ```
 
-Run it in the root of a Next.js or Express app. Get a key from the free check at the end of your report.
+Run it in the root of a Next.js or Express app. Get a key from the free check at the end of your report. For FastAPI, use the [Python package](https://pypi.org/project/twoam/).
 
 To try it locally, in CI or on staging first, make a test key (`tw_test_…`) under your site in the dashboard and use it the same way. What a test key sends stays apart from your live site: it never reaches its flags, alerts or weekly digest, and doesn't count toward your plan's events.
 
