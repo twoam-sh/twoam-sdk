@@ -1,7 +1,7 @@
 {
   "name": "twoam",
-  "version": "0.8.0",
-  "description": "Post-auth abuse defense for indie SaaS. Run `npx twoam init` in your Next.js or Express app.",
+  "version": "0.8.1",
+  "description": "Post-auth abuse defense for small SaaS and AI teams. Run `npx twoam init` in your Next.js or Express app.",
   "type": "module",
   "bin": {
     "twoam": "dist/cli.js"

@@ -82,14 +82,42 @@ export function loginResultEvent(
   }
 }
 
+const warned = new Set<string>()
+
+/** One log line per problem and process: enough to find it, never a flood. */
+function warnOnce(about: string, message: string): void {
+  if (warned.has(about)) return
+  warned.add(about)
+  console.warn(message)
+}
+
+/** The app's key. Without one nothing is sent, so the app's log says so. */
+export function apiKey(): string | undefined {
+  const key = process.env['TWOAM_API_KEY']
+  if (!key) warnOnce('key', "TWOAM_API_KEY isn't set, so Twoam isn't watching this app.")
+  return key || undefined
+}
+
+/** Says in the app's log why Twoam turned an event away. */
+function checkStatus(status: number): void {
+  if (status === 401)
+    warnOnce('401', "Twoam doesn't recognise TWOAM_API_KEY, so nothing is being reported.")
+  else if (status === 402 || status === 429)
+    warnOnce(
+      String(status),
+      `Twoam isn't recording events (${status}). Check your plan at twoam.sh.`,
+    )
+}
+
 /** Sends one event, giving up after a moment so a slow Twoam never holds anything up. */
 export async function sendEvent(key: string, event: MonitorEventBody): Promise<void> {
-  await fetch(process.env['TWOAM_URL'] ?? DEFAULT_INGEST_URL, {
+  const res = await fetch(process.env['TWOAM_URL'] ?? DEFAULT_INGEST_URL, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
     body: JSON.stringify({ ...event, at: Date.now() }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   })
+  checkStatus(res.status)
 }
 
 /** Safe Auto's answer for one sign-up or login. Anything but throttle or refuse allows it. */
@@ -123,6 +151,7 @@ export async function askDecision(
       body: JSON.stringify({ ...event, at: Date.now(), decide: true }),
       signal,
     })
+    checkStatus(res.status)
     if (res.status !== 202) return ALLOW
     const d = ((await res.json()) as { decision?: Partial<Decision> } | null)?.decision
     if (!d || (d.action !== 'throttle' && d.action !== 'refuse')) return ALLOW

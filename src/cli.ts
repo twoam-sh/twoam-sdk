@@ -47,20 +47,26 @@ Usage:
   for (const line of result.lines) console.log(`  ${line}`)
   if (result.todo.length > 0) {
     console.log(`\n${red('Not finished.')} To finish setting up Twoam:\n`)
-    for (const line of result.todo) console.log(`  ${line}`)
+    for (const line of [...result.todo, ...result.last]) console.log(`  ${line}`)
     console.log('')
   }
   if (!result.ok) {
     process.exitCode = 1
     return
   }
+  if (result.last.length > 0) {
+    console.log(`\n${lime('One step left.')} Twoam sees nothing until you do this:\n`)
+    for (const line of result.last) console.log(`  ${line}`)
+  }
   console.log(`
-${lime('Done.')} Twoam starts in Shadow mode: it watches and reports, and blocks nothing.
+${result.last.length > 0 ? 'Then:' : `${lime('Done.')} Next:`}
 
-  Next:
   1. Add TWOAM_API_KEY to your host's environment variables (Vercel, Netlify…)
   2. Deploy
-  3. Open https://twoam.sh/monitor with your key to see requests arrive
+  3. See requests arrive at https://twoam.sh/dashboard/start
+  4. Sign-ups through Clerk or Supabase never reach your app: connect them there too
+
+  Twoam starts in Shadow mode: it watches and reports, and blocks nothing.
 `)
 }
 

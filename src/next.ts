@@ -28,6 +28,7 @@ import {
   isGuarded,
   loginResultEvent,
   sendEvent,
+  apiKey,
   type Decision,
   type LoginResult,
   type MonitorEventBody,
@@ -126,7 +127,7 @@ export function createMonitor<R extends MonitorRequest>(
   /** Applies disables and enables when they are due, on every request, guarded ones too. */
   const switches = (event?: MonitorEvent) => {
     try {
-      const key = process.env['TWOAM_API_KEY']
+      const key = apiKey()
       const refreshing = key && relogins.switching ? relogins.refresh(key) : undefined
       if (refreshing) event?.waitUntil(refreshing)
     } catch {
@@ -155,7 +156,7 @@ export function createMonitor<R extends MonitorRequest>(
   ): Promise<Response | undefined> {
     switches(event)
     try {
-      const key = process.env['TWOAM_API_KEY']
+      const key = apiKey()
       if (key) {
         const ended = await relogin(key, request, event, options, relogins)
         if (ended) {
@@ -242,7 +243,7 @@ async function relogin<R extends MonitorRequest>(
 }
 
 async function report<R extends MonitorRequest>(request: R, options: MonitorOptions<R>) {
-  const key = process.env['TWOAM_API_KEY']
+  const key = apiKey()
   if (!key) return
   await sendEvent(key, await eventOf(request, options))
 }
@@ -359,7 +360,7 @@ export async function reportLogin(
   path?: string,
 ): Promise<void> {
   try {
-    const key = process.env['TWOAM_API_KEY']
+    const key = apiKey()
     if (!key) return
     // Duck-typed: the Headers from `next/headers` is Next's own class, not always a Headers.
     const isRequest = (s: Request | Headers): s is Request =>

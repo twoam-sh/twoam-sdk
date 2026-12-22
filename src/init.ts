@@ -21,6 +21,11 @@ export interface InitResult {
    * Non-empty means init is not finished, even though the files it could write are written.
    */
   todo: string[]
+  /**
+   * The one edit left to the person's own file, which init never makes by guesswork. Everything
+   * else worked, but nothing is sent until it's done. Empty when the app is fully wired up.
+   */
+  last: string[]
 }
 
 /** The major version in a package.json range such as `^16.5.3`, or undefined for `latest`. */
@@ -94,7 +99,8 @@ interface PackageJson {
 export function init(cwd: string, key: string, install?: Install): InitResult {
   const lines: string[] = []
   const todo: string[] = []
-  const fail = (line: string): InitResult => ({ ok: false, lines: [...lines, line], todo })
+  const last: string[] = []
+  const fail = (line: string): InitResult => ({ ok: false, lines: [...lines, line], todo, last })
 
   const pkgPath = path.join(cwd, 'package.json')
   if (!fs.existsSync(pkgPath))
@@ -115,11 +121,12 @@ export function init(cwd: string, key: string, install?: Install): InitResult {
     pkg,
     lines,
     todo,
+    last,
     framework: nextRange ? 'next' : 'express',
   }
   if (nextRange) initNext(step, nextRange)
   else if (expressRange) initExpress(step, expressRange)
-  return { ok: todo.length === 0, lines, todo }
+  return { ok: todo.length === 0, lines, todo, last }
 }
 
 interface Step {
@@ -130,6 +137,7 @@ interface Step {
   framework: 'next' | 'express'
   lines: string[]
   todo: string[]
+  last: string[]
 }
 
 /** Adds the twoam package unless the app has a version with the monitor; true if it's there. */
@@ -169,8 +177,38 @@ function saveKey({ cwd, key, lines }: Step, file: string, ignoredBy: string[]) {
   }
 }
 
+/**
+ * How to call the monitor from a proxy.ts or middleware.ts the app already has. A file that
+ * exports a call, such as Clerk's `export default clerkMiddleware()`, has no function of its own
+ * to add a line to, so it is wrapped in one.
+ */
+export function existingEntryLines(file: string, text: string, ts: boolean): string[] {
+  const start = "    import { twoamMonitor } from './twoam'"
+  const wrapped = /export\s+default\s+(\w+)\s*\(/.exec(text)
+  if (wrapped) {
+    const name = wrapped[1] === 'clerkMiddleware' ? 'clerk' : 'existing'
+    return [
+      `In ${file}, change "export default ${wrapped[1]}(" to "const ${name} = ${wrapped[1]}(", then add:`,
+      '',
+      ...(ts ? ["    import type { NextFetchEvent, NextRequest } from 'next/server'"] : []),
+      start,
+      '',
+      `    export default function proxy(${ts ? 'request: NextRequest, event: NextFetchEvent' : 'request, event'}) {`,
+      '      twoamMonitor(request, event)',
+      `      return ${name}(request, event)`,
+      '    }',
+    ]
+  }
+  return [
+    `Add these two lines to ${file}, the second one first in its function:`,
+    '',
+    start,
+    '    twoamMonitor(request, event)',
+  ]
+}
+
 function initNext(step: Step, nextRange: string) {
-  const { cwd, lines, todo } = step
+  const { cwd, lines, todo, last } = step
   const useSrc = ['app', 'pages'].some((d) => fs.existsSync(path.join(cwd, 'src', d)))
   const ts = fs.existsSync(path.join(cwd, 'tsconfig.json'))
   const ext = ts ? 'ts' : 'js'
@@ -216,10 +254,8 @@ function initNext(step: Step, nextRange: string) {
   if (existing && read(existing).includes('twoamMonitor(')) {
     lines.push(`${rel(existing)} already calls twoamMonitor`)
   } else if (existing) {
-    lines.push(
-      `You already have ${rel(existing)}, so it was left alone. Add this line at the top of its function:`,
-      `  twoamMonitor(request, event)   // import { twoamMonitor } from './twoam'`,
-    )
+    lines.push(`You already have ${rel(existing)}, so it was left alone`)
+    last.push(...existingEntryLines(rel(existing), read(existing), ts))
   } else {
     const entryPath = path.join(base, `${fn}.${ext}`)
     fs.writeFileSync(entryPath, entryFile(ts, fn))
@@ -261,7 +297,7 @@ export function moduleStyle(
 }
 
 function initExpress(step: Step, expressRange: string) {
-  const { cwd, pkg, lines } = step
+  const { cwd, pkg, lines, last } = step
   const rel = (p: string) => path.relative(cwd, p)
   const server = findServerFile(cwd, pkg.main)
   const style = moduleStyle(cwd, pkg, server)
@@ -296,8 +332,8 @@ function initExpress(step: Step, expressRange: string) {
     lines.push(`${rel(server)} already uses twoam`)
   } else {
     // Editing the app's server file by guesswork could break it: say the two lines instead.
-    lines.push(
-      `Last step: add these two lines to ${server ? rel(server) : 'the file that calls express()'}:`,
+    last.push(
+      `Add these two lines to ${server ? rel(server) : 'the file that calls express()'}:`,
       ...expressUseLines(style, from).map((l) => `    ${l}`),
     )
   }

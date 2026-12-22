@@ -62,7 +62,25 @@ describe('init', () => {
     app('^16.0.0', { 'proxy.ts': 'export function proxy(r, e) { twoamMonitor(r, e) }' })
     const r = init(dir, KEY, ok)
     expect(r.lines).toContain('proxy.ts already calls twoamMonitor')
-    expect(r.lines.join('\n')).not.toContain('Add this line')
+    expect(r.last).toEqual([])
+  })
+
+  it("wraps Clerk's middleware, which has no function to add a line to", () => {
+    const clerk =
+      "import { clerkMiddleware } from '@clerk/nextjs/server'\nexport default clerkMiddleware()\n"
+    app('^16.0.0', { 'proxy.ts': clerk, 'tsconfig.json': '{}' })
+    const r = init(dir, KEY, ok)
+    const last = r.last.join('\n')
+    expect(last).toContain('to "const clerk = clerkMiddleware("')
+    expect(last).toContain('return clerk(request, event)')
+    expect(last).toContain('event: NextFetchEvent')
+    expect(file('proxy.ts')).toBe(clerk)
+    // Everything else worked, so it is a step left, not a failure.
+    expect(r.ok).toBe(true)
+    app('^16.0.0', { 'proxy.js': clerk })
+    fs.rmSync(path.join(dir, 'proxy.ts'))
+    fs.rmSync(path.join(dir, 'tsconfig.json'))
+    expect(init(dir, KEY, ok).last.join('\n')).not.toContain('NextFetchEvent')
   })
 
   it('never overwrites an existing proxy, key or ignore rule', () => {
@@ -77,7 +95,7 @@ describe('init', () => {
     expect(file('proxy.ts')).toBe('mine')
     expect(file('.env.local')).toBe('TWOAM_API_KEY=old\n')
     expect(file('.gitignore')).toBe('.env*\n')
-    expect(r.lines.join('\n')).toContain('twoamMonitor(request, event)')
+    expect(r.last.join('\n')).toContain('twoamMonitor(request, event)')
   })
 
   it('stops before writing anything for a non-Next.js app or a bad key', () => {
@@ -206,8 +224,8 @@ describe('init for Express', () => {
     expect(r.ok).toBe(true)
     expect(r.lines[0]).toBe('Found Express ^5.1.0, server in src/index.ts')
     expect(file('src/twoam.ts')).toBe(expressMonitorFile('ts'))
-    expect(r.lines).toContain("    import { twoam } from './twoam'")
-    expect(r.lines.join('\n')).toContain('app.use(twoam)')
+    expect(r.last).toContain("    import { twoam } from './twoam'")
+    expect(r.last.join('\n')).toContain('app.use(twoam)')
     expect(file('src/index.ts')).toBe(server)
     expect(file('.env')).toBe(`TWOAM_API_KEY=${KEY}\n`)
     expect(file('.gitignore')).toContain('.env')
@@ -225,7 +243,7 @@ describe('init for Express', () => {
     expressApp({ 'app.js': server, '.gitignore': '.env\n' }, { type: 'module' })
     const r = init(dir, KEY, ok)
     expect(file('twoam.js')).toContain("import { createMiddleware } from 'twoam/express'")
-    expect(r.lines).toContain("    import { twoam } from './twoam.js'")
+    expect(r.last).toContain("    import { twoam } from './twoam.js'")
     expect(file('.gitignore')).toBe('.env\n')
   })
 
@@ -236,13 +254,13 @@ describe('init for Express', () => {
     )
     const r = init(dir, KEY, ok)
     expect(file('twoam.cjs')).toContain("require('twoam/express')")
-    expect(r.lines).toContain("    const { twoam } = require('./twoam.cjs')")
+    expect(r.last).toContain("    const { twoam } = require('./twoam.cjs')")
     fs.rmSync(dir, { recursive: true, force: true })
     fs.mkdirSync(dir)
     expressApp({ 'app.mjs': server })
     const m = init(dir, KEY, ok)
     expect(file('twoam.mjs')).toContain("import { createMiddleware } from 'twoam/express'")
-    expect(m.lines).toContain("    import { twoam } from './twoam.mjs'")
+    expect(m.last).toContain("    import { twoam } from './twoam.mjs'")
     fs.rmSync(dir, { recursive: true, force: true })
     fs.mkdirSync(dir)
     expressApp(

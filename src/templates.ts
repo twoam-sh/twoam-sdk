@@ -21,7 +21,7 @@ export const twoamMonitor = createMonitor${t('<NextRequest>')}({
   // Supabase, replace this line with \`...clerkUser(),\` or \`...supabaseUser(),\` (imported
   // from 'twoam/next'), which read it from the provider's signed token.
   userIdOf: (_request) => undefined,
-  // On the Protect plan, add \`safeAuto: true\` to let Twoam stop sign-ups and logins it is
+  // On the Protect plan or the trial, add \`safeAuto: true\` to let Twoam stop sign-ups and logins it is
   // sure about, and return what twoamMonitor gives back from proxy.ts. Add \`sessionIdOf\` and
   // \`endSession\` to let it sign out abusive accounts too. See the twoam README.
 })
@@ -53,7 +53,7 @@ export const expressMonitorFile = (style: ModuleStyle) => {
   // Optional: return the signed-in user's id so Twoam can spot one account doing too much,
   // for example (request) => request.user?.id with Passport. Return undefined when signed out.
   userIdOf: (_request) => undefined,
-  // On the Protect plan, add safeAuto: true to let Twoam stop sign-ups and logins it is sure
+  // On the Protect plan or the trial, add safeAuto: true to let Twoam stop sign-ups and logins it is sure
   // about, and sessionIdOf: (request) => request.sessionID to let it sign out abusive accounts.
   // Then put app.use(twoam) after express.json() and your session and auth middleware.
 }`

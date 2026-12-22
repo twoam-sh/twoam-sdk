@@ -1,6 +1,6 @@
 # twoam
 
-Post-auth abuse defense for indie SaaS: spot swarms of fake accounts and approve fixes from Slack or Discord.
+Post-auth abuse defense for small SaaS and AI teams: spot swarms of fake accounts and approve fixes from Slack or Discord.
 
 ```
 npx twoam init --key tw_live_…
@@ -14,7 +14,7 @@ To try it locally, in CI or on staging first, make a test key (`tw_test_…`) un
 
 In a Next.js app, `init`:
 
-1. Adds the `twoam` package with your package manager, a small `twoam.ts` that holds your settings, and `proxy.ts` (Next.js 16+) or `middleware.ts` (older) to call it. If you already have one of those, it's left alone and you add one line to it.
+1. Adds the `twoam` package with your package manager, a small `twoam.ts` that holds your settings, and `proxy.ts` (Next.js 16+) or `middleware.ts` (older) to call it. If you already have one of those, it's left alone and `init` prints what to add, Clerk's `clerkMiddleware()` included.
 2. Saves your key to `.env.local` and makes sure that file isn't committed.
 3. Starts in Shadow mode: Twoam watches and reports, and blocks nothing. See [Safe Auto blocking](#safe-auto-blocking) to let it act.
 
@@ -27,7 +27,7 @@ import { twoam } from './twoam'
 app.use(twoam)
 ```
 
-Express doesn't read `.env` by itself, so start your app with `node --env-file=.env` or use `dotenv`, and set `TWOAM_API_KEY` on your host.
+Express doesn't read `.env` by itself, so start your app with `node --env-file=.env` or use `dotenv`, and set `TWOAM_API_KEY` on your host. If the key is missing or wrong, the app's log says so once.
 
 The middleware reports each request once the response has gone out, so your users never wait for it. By then your auth and body parsers have run: fill in `userIdOf` with something like `(request) => request.user?.id`, and on a sign-up it takes the email's domain from the body your `express.json()` or `express.urlencoded()` already parsed. It never reads a body itself. The IP is Express's `request.ip`, so behind a proxy set `app.set('trust proxy', 1)`; without it, Twoam uses the hop your proxy added to `X-Forwarded-For`, never one the caller wrote. A CommonJS app needs Node 20.19 or 22.12 or later, which load this package with `require`.
 
@@ -77,7 +77,7 @@ With Safe Auto on, a network at twice the failed-login line (20 failures in an h
 
 ## Safe Auto blocking
 
-On the Protect plan, Twoam can stop the sign-ups and logins its rules are sure about, instead of only telling you. It takes two switches, so it never starts by surprise: turn on **Safe Auto** for the site in the dashboard, and add `safeAuto: true` in `twoam.ts`.
+On the Protect plan and the free trial, Twoam can stop the sign-ups and logins its rules are sure about, instead of only telling you. It takes two switches, so it never starts by surprise: turn on **Safe Auto** for the site in the dashboard, and add `safeAuto: true` in `twoam.ts`.
 
 What it does:
 

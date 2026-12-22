@@ -33,6 +33,7 @@ import {
   isGuarded,
   loginResultEvent,
   sendEvent,
+  apiKey,
   type Decision,
   type LoginResult,
   type MonitorEventBody,
@@ -58,13 +59,14 @@ const REPORTED = Symbol.for('twoam.loginReported')
 /**
  * Tells Twoam whether a login worked, so it can catch password guessing and credential
  * stuffing. Call it in your login route once you know: `reportLogin(req, { ok, account })`.
- * Without it, the middleware still counts a login POST answered with 401 as a failure. It
- * never throws and doesn't need awaiting. Only a SHA-256 of `account` (the email or username
- * tried) is sent, never the address or password.
+ * Without it, the middleware still counts a login POST answered with 401 as a failure, but not
+ * which account was tried, so neither of those is flagged. It never throws and doesn't need
+ * awaiting. Only a SHA-256 of `account` (the email or username tried) is sent, never the
+ * address or password.
  */
 export function reportLogin(request: MonitorRequest, result: LoginResult): Promise<void> {
   try {
-    const key = process.env['TWOAM_API_KEY']
+    const key = apiKey()
     ;(request as unknown as Record<symbol, boolean>)[REPORTED] = true
     if (!key) return Promise.resolve()
     const event = loginResultEvent(
@@ -155,7 +157,7 @@ export function createMiddleware<R extends MonitorRequest = MonitorRequest>(
 ) {
   const relogins = new ReloginList(Date.now, options)
   return function twoam(request: R, response: ServerResponse, next: (err?: unknown) => void) {
-    const key = process.env['TWOAM_API_KEY']
+    const key = apiKey()
     try {
       if (key && relogins.switching) relogins.refresh(key)
     } catch {
@@ -388,7 +390,7 @@ async function report<R extends MonitorRequest>(
   options: MonitorOptions<R>,
   response: ServerResponse,
 ) {
-  const key = process.env['TWOAM_API_KEY']
+  const key = apiKey()
   if (!key) return
   const event = await eventOf(request, options)
   await sendEvent(
