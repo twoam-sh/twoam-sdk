@@ -64,7 +64,7 @@ import { reportLogin } from 'twoam/express'
 reportLogin(req, { ok: !!user, account: req.body.email, userId: user?.id })
 ```
 
-`account` is the email or username that was tried. Only a SHA-256 of it leaves your app, and Twoam hashes that again with a key per site; it's how Twoam counts how many different accounts one network failed on. In Express you can skip the call if your login route answers a wrong password with **401**: the middleware counts that as a failed login by itself.
+`account` is the email or username that was tried. Only a SHA-256 of it leaves your app, and Twoam hashes that again with a key per site; it's how Twoam counts how many different accounts one network failed on. Make the call in Express even if your login route answers a wrong password with **401**. The middleware counts that 401 as a failed login, but can't tell which account was tried, so on its own it never raises **Credential stuffing** or **Password guessing on one account**.
 
 With results coming in, Twoam flags:
 
