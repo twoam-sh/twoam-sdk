@@ -1,0 +1,45 @@
+name: Publish
+
+# A new version in package.json is sent to npm, where a maintainer approves it.
+on:
+  push:
+    branches: [main]
+    paths: [package.json]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stage:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://registry.npmjs.org
+      - id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if npm view "twoam@$version" version 2>/dev/null | grep -q .; then
+            echo "twoam $version is already on npm."
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.version.outputs.new
+        run: |
+          pnpm install
+          pnpm typecheck
+          pnpm test
+          pnpm build
+      # Staging needs a newer npm than Node 22 comes with.
+      - if: steps.version.outputs.new
+        run: |
+          npm install -g npm@11.21.3
+          npm stage publish
